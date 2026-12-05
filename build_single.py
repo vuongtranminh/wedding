@@ -3,8 +3,8 @@
 Gộp thiệp cưới thành MỘT file HTML duy nhất (không cần thư mục assets đi kèm).
 
 Cách dùng:
-    python3 build_single.py                 # tạo dist/thiep-cuoi.html
-    python3 build_single.py -o thiep.html   # chọn tên file đầu ra
+    python3 build_single.py                 # tạo dist/thiep-chure.html và dist/thiep-codau.html
+    python3 build_single.py -i index.html -o thiep.html   # chỉ gộp 1 file, tự chọn tên
     python3 build_single.py --no-remote     # chỉ nhúng file trong máy, giữ link mạng (font, ảnh mẫu)
 
 Script sẽ:
@@ -129,20 +129,31 @@ def build(src, out, allow_remote):
     out.write_text(html, encoding="utf-8")
 
 
+def report(out):
+    size = out.stat().st_size / 1024 / 1024
+    print(f"✔ Đã tạo {out.relative_to(ROOT)}  ({size:.2f} MB)")
+
+
 def main():
     ap = argparse.ArgumentParser(description="Gộp thiệp cưới thành 1 file HTML duy nhất")
-    ap.add_argument("-i", "--input", default="index.html", help="file HTML nguồn (mặc định: index.html)")
-    ap.add_argument("-o", "--output", default="dist/thiep-cuoi.html", help="file đầu ra")
+    ap.add_argument("-i", "--input", help="file HTML nguồn (bỏ trống: build cả thiệp chú rể và cô dâu)")
+    ap.add_argument("-o", "--output", default="dist/thiep-cuoi.html", help="file đầu ra (dùng kèm -i)")
     ap.add_argument("--no-remote", action="store_true", help="không tải/nhúng tài nguyên trên mạng")
     a = ap.parse_args()
 
-    src, out = ROOT / a.input, ROOT / a.output
-    if not src.is_file():
-        sys.exit(f"Không tìm thấy {src}")
-    build(src, out, allow_remote=not a.no_remote)
+    if a.input:
+        jobs = [(ROOT / a.input, ROOT / a.output)]
+    else:
+        import make_codau                      # tạo codau.html từ index.html
+        make_codau.make()
+        jobs = [(ROOT / "index.html", ROOT / "dist/thiep-chure.html"),
+                (ROOT / "codau.html", ROOT / "dist/thiep-codau.html")]
 
-    size = out.stat().st_size / 1024 / 1024
-    print(f"✔ Đã tạo {out.relative_to(ROOT)}  ({size:.2f} MB)")
+    for src, out in jobs:
+        if not src.is_file():
+            sys.exit(f"Không tìm thấy {src}")
+        build(src, out, allow_remote=not a.no_remote)
+        report(out)
     print(f"  nhúng {stats['local']} file trong máy, {stats['remote']} tài nguyên từ mạng")
     if stats["failed"]:
         print("  ⚠ Không nhúng được (vẫn giữ link gốc):")
